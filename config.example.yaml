@@ -1,0 +1,61 @@
+# fim2chat 配置文件（保存后自动热应用；server 段修改需要重启）
+# 完整说明见 fim转chat-completions方案.md
+
+server:
+  host: 127.0.0.1 # 监听地址
+  port: 8000 # 监听端口
+
+upstream:
+  base_url: "https://xxxx/v1" # OpenAI /chat/completions 服务
+  api_key: "sk-xxx" # OpenAI /chat/completions 服务密钥；支持 env:NAME 从环境变量读取
+  timeout_s: 60.0 # 单次请求超时（秒）
+  connect_timeout_s: 5.0 # 连接超时（秒）
+
+app:
+  open_browser: true # 启动后自动打开管理页
+  single_instance: true # 只允许一个实例运行
+
+# 逻辑模型名 -> 该服务真实模型映射；留空表示直接透传请求里的 model
+models:
+  fim-default: # 对外名（IDE 里填这个）
+    upstream_model: deepseek-v4.1-flash-1017 # OpenAI /chat/completions 服务 真实服务的模型名称
+    prompt_style: xml_tags
+    temperature: 0.1
+    top_p: 0.95
+    max_tokens_cap: 512
+
+# FIM 特殊 Token 模板；请求里 model 命中 name 时使用对应模板
+fim_tokens:
+  - name: qwen2.5-coder
+    prefix: "<|fim_prefix|>"
+    suffix: "<|fim_suffix|>"
+    middle: "<|fim_middle|>"
+  - name: deepseek-coder
+    prefix: "<｜fim▁begin｜>"
+    suffix: "<｜fim▁hole｜>"
+    middle: "<｜fim▁end｜>"
+  - name: codellama
+    prefix: "<PRE> "
+    suffix: " <SUF>"
+    middle: " <MID>"
+  - name: starcoder
+    prefix: "<fim_prefix>"
+    suffix: "<fim_suffix>"
+    middle: "<fim_middle>"
+
+context:
+  max_context_chars: 16000 # 送进该服务的上下文总字符上限
+  prefix_ratio: 0.7 # 超限时 prefix 占比（0.05..0.95）
+
+cleaner:
+  strip_markdown_fences: true # 去掉模型输出外层 ``` 围栏
+  overlap_trim: true # 裁掉与 prefix 尾部的重复内容
+  overlap_max_chars: 64 # 重叠裁剪的最大字符数
+  leading_buffer_chars: 24 # 跳过开头的通用行（import 等）
+  tail_window_chars: 8 # 重叠判定窗口
+
+collector:
+  enabled: true # 是否采集 FIM 样本
+  path: ~/fim2chat-data/fim.jsonl # 采集文件路径
+  rotate_mb: 100 # 单文件体积上限（MB），超出后轮转
+  queue_max: 10000 # 内存队列上限，超出丢弃
