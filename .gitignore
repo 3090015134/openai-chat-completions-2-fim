@@ -8,3 +8,5 @@ dist/
 *.spec.bak
 config.yaml
 .DS_Store
+node_modules
+.vscode

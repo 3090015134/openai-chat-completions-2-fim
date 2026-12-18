@@ -1,0 +1,375 @@
+{
+  "name": "copilot-lite",
+  "displayName": "Copilot Lite",
+  "description": "GitHub Copilot 风格的 AI 代码补全插件，支持 OpenAI 兼容接口、Ollama、FIM 模型与完全自定义请求模板。",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Machine Learning",
+    "Other"
+  ],
+  "keywords": [
+    "copilot",
+    "ai",
+    "code completion",
+    "inline completion",
+    "llm",
+    "fim"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "main": "./dist/extension.js",
+  "contributes": {
+    "configuration": {
+      "title": "Copilot Lite",
+      "properties": {
+        "copilotLite.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用或禁用 AI 代码补全。",
+          "order": 1
+        },
+        "copilotLite.provider": {
+          "type": "string",
+          "enum": [
+            "openai",
+            "ollama",
+            "custom"
+          ],
+          "enumDescriptions": [
+            "OpenAI 兼容接口（OpenAI / DeepSeek / vLLM / LM Studio / OpenRouter 等）",
+            "本地 Ollama 服务",
+            "完全自定义请求模板"
+          ],
+          "default": "openai",
+          "description": "模型服务提供商。",
+          "order": 2
+        },
+        "copilotLite.baseUrl": {
+          "type": "string",
+          "default": "https://api.openai.com/v1",
+          "description": "模型服务地址。OpenAI 兼容接口请包含 /v1 或 /beta 等路径前缀；Ollama 默认 http://localhost:11434。",
+          "order": 3
+        },
+        "copilotLite.apiKey": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "API Key。留空时使用命令 `Copilot Lite: 设置 API Key` 保存的密钥（推荐）。支持 `${env:ENV_VAR}` 语法读取环境变量。",
+          "order": 4
+        },
+        "copilotLite.model": {
+          "type": "string",
+          "default": "gpt-4o-mini",
+          "description": "使用的模型名称。",
+          "order": 5
+        },
+        "copilotLite.models": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [
+            "gpt-4o-mini",
+            "deepseek-chat",
+            "qwen2.5-coder-32b-instruct",
+            "codellama:7b"
+          ],
+          "description": "“切换模型”命令中列出的候选模型。",
+          "order": 6
+        },
+        "copilotLite.apiMode": {
+          "type": "string",
+          "enum": [
+            "chat",
+            "completions",
+            "fim"
+          ],
+          "enumDescriptions": [
+            "Chat Completions 接口，把上下文包装成对话（通用，推荐）",
+            "Completions 接口，发送原始 FIM prompt",
+            "与 completions 相同，但使用自定义 FIM 模板"
+          ],
+          "default": "chat",
+          "description": "请求协议模式。使用 FIM 训练模型（StarCoder / DeepSeek FIM / CodeQwen）时选 completions 或 fim。",
+          "order": 7
+        },
+        "copilotLite.fimTemplate": {
+          "type": "string",
+          "default": "<|fim_prefix|>{prefix}<|fim_suffix|>{suffix}<|fim_middle|>",
+          "markdownDescription": "FIM prompt 模板。可用占位符：`{prefix}` `{suffix}` `{language}` `{filename}`。常见模板：DeepSeek `<|fim_begin|>{prefix}<|fim_hole|>{suffix}<|fim_end|>`，StarCoder `<fim_prefix>{prefix}<fim_suffix>{suffix}<fim_middle>`。",
+          "order": 8
+        },
+        "copilotLite.mode": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "single",
+            "multi"
+          ],
+          "enumDescriptions": [
+            "由模型决定补全行数",
+            "只保留第一行补全",
+            "允许多行补全"
+          ],
+          "default": "auto",
+          "description": "补全粒度。",
+          "order": 9
+        },
+        "copilotLite.maxTokens": {
+          "type": "number",
+          "default": 128,
+          "minimum": 8,
+          "maximum": 4096,
+          "description": "补全的最大 token 数。",
+          "order": 10
+        },
+        "copilotLite.temperature": {
+          "type": "number",
+          "default": 0.1,
+          "minimum": 0,
+          "maximum": 2,
+          "description": "采样温度。补全场景建议 0 ~ 0.3。",
+          "order": 11
+        },
+        "copilotLite.numberOfSuggestions": {
+          "type": "number",
+          "default": 1,
+          "minimum": 1,
+          "maximum": 5,
+          "description": "每次请求返回的候选补全数量（可用 Alt+] / Alt+[ 切换）。",
+          "order": 12
+        },
+        "copilotLite.debounceMs": {
+          "type": "number",
+          "default": 150,
+          "minimum": 0,
+          "maximum": 2000,
+          "description": "自动触发补全前的防抖延迟（毫秒）。",
+          "order": 13
+        },
+        "copilotLite.requestTimeoutMs": {
+          "type": "number",
+          "default": 10000,
+          "minimum": 500,
+          "maximum": 120000,
+          "description": "单次模型请求超时（毫秒）。",
+          "order": 14
+        },
+        "copilotLite.prefixLines": {
+          "type": "number",
+          "default": 150,
+          "minimum": 10,
+          "maximum": 2000,
+          "description": "光标前作为上下文的最大行数。",
+          "order": 15
+        },
+        "copilotLite.suffixLines": {
+          "type": "number",
+          "default": 80,
+          "minimum": 0,
+          "maximum": 2000,
+          "description": "光标后作为上下文的最大行数。",
+          "order": 16
+        },
+        "copilotLite.maxPrefixChars": {
+          "type": "number",
+          "default": 8000,
+          "minimum": 500,
+          "maximum": 100000,
+          "description": "光标前上下文的最大字符数。",
+          "order": 17
+        },
+        "copilotLite.maxSuffixChars": {
+          "type": "number",
+          "default": 3000,
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "光标后上下文的最大字符数。",
+          "order": 18
+        },
+        "copilotLite.contextFiles": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 10,
+          "description": "引用其他已打开同语言文件的数量（0 表示关闭）。",
+          "order": 19
+        },
+        "copilotLite.similarSnippets": {
+          "type": "number",
+          "default": 2,
+          "minimum": 0,
+          "maximum": 5,
+          "description": "从当前文件中检索相似代码片段的数量（0 表示关闭）。",
+          "order": 20
+        },
+        "copilotLite.excludeLanguages": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "不启用补全的语言 ID 列表。",
+          "order": 21
+        },
+        "copilotLite.excludeGlobs": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "不启用补全的文件 glob 列表，例如 **/*.min.js。",
+          "order": 22
+        },
+        "copilotLite.cacheEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "缓存相同上下文的补全结果，减少重复请求。",
+          "order": 23
+        },
+        "copilotLite.customUrl": {
+          "type": "string",
+          "default": "",
+          "description": "custom 提供商使用的完整请求 URL。留空则使用 baseUrl。",
+          "order": 24
+        },
+        "copilotLite.customHeaders": {
+          "type": "object",
+          "default": {},
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "附加到每个请求的 HTTP 头。",
+          "order": 25
+        },
+        "copilotLite.customBody": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "custom 提供商的 JSON 请求体模板，可用占位符：`{{model}}` `{{prompt}}` `{{system}}` `{{user}}` `{{prefix}}` `{{suffix}}` `{{maxTokens}}` `{{temperature}}`。",
+          "order": 26
+        },
+        "copilotLite.customResponsePath": {
+          "type": "string",
+          "default": "choices[0].text",
+          "description": "custom 提供商响应中补全文本的 JSON 路径，例如 choices[0].message.content。",
+          "order": 27
+        },
+        "copilotLite.inlineChatModel": {
+          "type": "string",
+          "default": "",
+          "markdownDescription": "Inline Chat（`Ctrl+I` / `Cmd+I`）使用的模型，对应 Zed 的 `inline_assistant_model`。留空则复用 `copilotLite.model`。",
+          "order": 29
+        },
+        "copilotLite.inlineChatMaxTokens": {
+          "type": "number",
+          "default": 512,
+          "minimum": 16,
+          "maximum": 8192,
+          "description": "Inline Chat 生成/改写指令的最大输出 token 数（改写整段代码需要比补全更大的预算）。",
+          "order": 30
+        },
+        "copilotLite.debug": {
+          "type": "boolean",
+          "default": false,
+          "description": "在输出面板打印调试日志。",
+          "order": 28
+        }
+      }
+    },
+    "commands": [
+      {
+        "command": "copilotLite.toggle",
+        "title": "Copilot Lite: 启用/禁用补全"
+      },
+      {
+        "command": "copilotLite.trigger",
+        "title": "Copilot Lite: 手动触发补全"
+      },
+      {
+        "command": "copilotLite.inlineChat",
+        "title": "Copilot Lite: Inline Chat（生成/修改代码）"
+      },
+      {
+        "command": "copilotLite.setApiKey",
+        "title": "Copilot Lite: 设置 API Key"
+      },
+      {
+        "command": "copilotLite.clearApiKey",
+        "title": "Copilot Lite: 清除 API Key"
+      },
+      {
+        "command": "copilotLite.switchModel",
+        "title": "Copilot Lite: 切换模型"
+      },
+      {
+        "command": "copilotLite.showMenu",
+        "title": "Copilot Lite: 显示菜单"
+      },
+      {
+        "command": "copilotLite.openSettings",
+        "title": "Copilot Lite: 打开设置面板",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "copilotLite.openSettingsJson",
+        "title": "Copilot Lite: 打开 settings.json"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "copilotLite.trigger",
+        "key": "alt+\\",
+        "when": "editorTextFocus && !editorReadonly && !inlineSuggestionVisible"
+      },
+      {
+        "command": "copilotLite.inlineChat",
+        "key": "ctrl+i",
+        "mac": "cmd+i",
+        "when": "editorTextFocus && !editorReadonly"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "copilotLite.trigger",
+          "when": "editorTextFocus",
+          "group": "1_modification@10"
+        },
+        {
+          "command": "copilotLite.toggle",
+          "when": "editorTextFocus",
+          "group": "1_modification@11"
+        },
+        {
+          "command": "copilotLite.inlineChat",
+          "when": "editorTextFocus",
+          "group": "1_modification@12"
+        },
+        {
+          "command": "copilotLite.openSettings",
+          "when": "editorTextFocus",
+          "group": "9_config@1"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run build:prod",
+    "build": "node esbuild.js",
+    "build:prod": "node esbuild.js --production",
+    "watch": "node esbuild.js --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^20.11.30",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.20.2",
+    "typescript": "^5.4.5"
+  }
+}
